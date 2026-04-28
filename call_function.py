@@ -1,6 +1,11 @@
 from google.genai import types
-from functions.get_files_info import schema_get_files_info
+import functions
 
 available_functions = types.Tool(
-    function_declarations=[schema_get_files_info],
+    function_declarations=[
+        functions.get_file_content.schema_get_files_info,
+        functions.get_files_info.schema_get_files_info, 
+        functions.run_python_file.schema_get_files_info, 
+        functions.write_file.schema_get_files_info
+    ],
 )

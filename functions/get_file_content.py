@@ -1,5 +1,20 @@
 import os
 from config import MAX_CHARS
+from google.genai import types
+
+schema_get_files_info = types.FunctionDeclaration(
+    name="get_file_content",
+    description="Read file contents",
+    parameters=types.Schema(
+        type=types.Type.OBJECT,
+        properties={
+            "file_path": types.Schema(
+                type=types.Type.STRING,
+                description="Name of the file or name of the sub-directory plus file name",
+            ),
+        },
+    ),
+)
 
 def get_file_content(working_directory, file_path):
     try:
