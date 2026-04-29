@@ -3,7 +3,7 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 from prompts import system_prompt
-from call_function import available_functions
+from call_function import available_functions, call_function
 
 def main():
     load_dotenv()
@@ -23,20 +23,27 @@ def main():
         contents=messages,
         config=types.GenerateContentConfig(tools=[available_functions], system_instruction=system_prompt, temperature=0),
     )
-
-    
-
     if response.usage_metadata is None:
         raise RuntimeError("API request failed: usage_metadata is None")
-    
+
     if args.verbose:
-    #output
         print(f'User prompt: {args.user_prompt}')
         print(f'Prompt tokens: {response.usage_metadata.prompt_token_count}')
         print(f'Response tokens: {response.usage_metadata.candidates_token_count}')
+
     if response.function_calls:
-        for function_call in response.function_calls:
-            print(f"Calling function: {function_call.name}({function_call.args})")
+        function_results = []
+        for fc in response.function_calls:
+            function_call_result = call_function(fc, args.verbose)
+            if not function_call_result.parts:
+                raise RuntimeError("Function call result has no parts")
+            if function_call_result.parts[0].function_response is None:
+                raise RuntimeError("Function call result has no function_response")
+            if function_call_result.parts[0].function_response.response is None:
+                raise RuntimeError("Function call result has no response")
+            function_results.append(function_call_result.parts[0])
+            if args.verbose:
+                print(f"-> {function_call_result.parts[0].function_response.response}")
     else:
         print(f'Response: {response.text}')
 
