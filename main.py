@@ -17,35 +17,42 @@ def main():
     client = genai.Client(api_key=api_key)
 
     messages = [types.Content(role="user", parts=[types.Part(text=args.user_prompt)])]
+    for _ in range(20):
+        response = client.models.generate_content(
+            model='gemini-2.5-flash',
+            contents=messages,
+            config=types.GenerateContentConfig(tools=[available_functions], system_instruction=system_prompt, temperature=0),
+        )
+        for candidate in response.candidates:
+            messages.append(candidate.content)
+        if response.usage_metadata is None:
+            raise RuntimeError("API request failed: usage_metadata is None")
 
-    response = client.models.generate_content(
-        model='gemini-2.5-flash',
-        contents=messages,
-        config=types.GenerateContentConfig(tools=[available_functions], system_instruction=system_prompt, temperature=0),
-    )
-    if response.usage_metadata is None:
-        raise RuntimeError("API request failed: usage_metadata is None")
+        if args.verbose:
+            print(f'User prompt: {args.user_prompt}')
+            print(f'Prompt tokens: {response.usage_metadata.prompt_token_count}')
+            print(f'Response tokens: {response.usage_metadata.candidates_token_count}')
 
-    if args.verbose:
-        print(f'User prompt: {args.user_prompt}')
-        print(f'Prompt tokens: {response.usage_metadata.prompt_token_count}')
-        print(f'Response tokens: {response.usage_metadata.candidates_token_count}')
-
-    if response.function_calls:
-        function_results = []
-        for fc in response.function_calls:
-            function_call_result = call_function(fc, args.verbose)
-            if not function_call_result.parts:
-                raise RuntimeError("Function call result has no parts")
-            if function_call_result.parts[0].function_response is None:
-                raise RuntimeError("Function call result has no function_response")
-            if function_call_result.parts[0].function_response.response is None:
-                raise RuntimeError("Function call result has no response")
-            function_results.append(function_call_result.parts[0])
-            if args.verbose:
-                print(f"-> {function_call_result.parts[0].function_response.response}")
+        if response.function_calls:
+            function_results = []
+            for fc in response.function_calls:
+                function_call_result = call_function(fc, args.verbose)
+                if not function_call_result.parts:
+                    raise RuntimeError("Function call result has no parts")
+                if function_call_result.parts[0].function_response is None:
+                    raise RuntimeError("Function call result has no function_response")
+                if function_call_result.parts[0].function_response.response is None:
+                    raise RuntimeError("Function call result has no response")
+                function_results.append(function_call_result.parts[0])
+                if args.verbose:
+                    print(f"-> {function_call_result.parts[0].function_response.response}")
+            messages.append(types.Content(role="user", parts=function_results))
+        else:
+            print(f'Response: {response.text}')
+            break
     else:
-        print(f'Response: {response.text}')
+        print("Error: maximum iterations reached without a final response")
+        raise SystemExit(1)
 
 if __name__ == "__main__":
     main()
